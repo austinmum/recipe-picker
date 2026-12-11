@@ -189,6 +189,9 @@ pub struct FormPage {
     pub steps_text: String,
     pub minutes_text: String,
     pub estimated_count: usize,
+    /// The servings the amounts were written for, so changing "Serves" can
+    /// scale them on save. Empty when there are no amounts to scale.
+    pub scale_from: String,
 }
 
 impl FormPage {
@@ -206,6 +209,12 @@ impl FormPage {
                 note: i.note.clone(),
             })
             .collect();
+        let has_amounts = recipe.ingredients.iter().any(|i| i.quantity.is_some());
+        let scale_from = if has_amounts {
+            recipe.servings.to_string()
+        } else {
+            String::new()
+        };
         if rows.is_empty() {
             rows.extend((0..3).map(|_| IngRow::blank()));
         }
@@ -216,6 +225,7 @@ impl FormPage {
             steps_text: recipe.steps.join("\n\n"),
             minutes_text: recipe.total_minutes.map(|m| m.to_string()).unwrap_or_default(),
             estimated_count: recipe.ingredients.iter().filter(|i| i.estimated).count(),
+            scale_from,
             recipe,
             rows,
             blank: vec![IngRow::blank()],
@@ -274,6 +284,10 @@ pub struct RecipeForm {
     ing_category: Vec<String>,
     ing_estimated: Vec<String>,
     ing_note: Vec<String>,
+    /// Servings the amounts were written for when the form was opened.
+    scale_from: String,
+    /// "1" when the amounts should follow a change to servings.
+    scale_amounts: String,
 }
 
 impl RecipeForm {
@@ -310,11 +324,22 @@ impl RecipeForm {
                 note: get(&self.ing_note, i),
             });
         }
+        let servings: i64 = self.servings.trim().parse().unwrap_or(2).max(1);
+        if self.scale_amounts == "1"
+            && let Ok(from) = self.scale_from.trim().parse::<i64>()
+            && from > 0
+            && from != servings
+        {
+            let factor = servings as f64 / from as f64;
+            for ing in &mut ingredients {
+                ing.quantity = ing.quantity.map(|q| q * factor);
+            }
+        }
         Ok(Recipe {
             id: self.id,
             title,
             description: self.description.trim().to_string(),
-            servings: self.servings.trim().parse().unwrap_or(2).max(1),
+            servings,
             total_minutes: self.total_minutes.trim().parse().ok(),
             source: self.source.trim().to_string(),
             ingredients,
@@ -446,6 +471,22 @@ mod tests {
         );
         // Removing the main one leaves the next photo as main.
         assert_eq!(order_photos(imgs, "a.jpg", &["a.jpg".into()]), vec!["b.jpg", "c.jpg"]);
+    }
+
+    #[test]
+    fn changing_servings_scales_amounts_only_when_asked() {
+        let body = "title=A&servings=4&scale_from=2&ing_name=garlic&ing_quantity=1+1%2F2&ing_name=salt&ing_quantity=";
+        let r: RecipeForm = serde_html_form::from_str(&format!("{body}&scale_amounts=1")).unwrap();
+        let r = r.into_recipe().unwrap();
+        assert_eq!(r.servings, 4);
+        assert_eq!(r.ingredients[0].quantity, Some(3.0));
+        assert_eq!(r.ingredients[1].quantity, None, "as needed stays as needed");
+        let r: RecipeForm = serde_html_form::from_str(body).unwrap();
+        assert_eq!(
+            r.into_recipe().unwrap().ingredients[0].quantity,
+            Some(1.5),
+            "unticked: amounts kept"
+        );
     }
 
     #[test]

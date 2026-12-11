@@ -45,6 +45,12 @@
     <label>Total minutes <input name="total_minutes" type="number" min="0" value="{{ minutes_text }}"></label>
     <label>Source <input name="source" value="{{ recipe.source }}" placeholder="HelloFresh"></label>
   </div>
+  <input type="hidden" name="scale_from" value="{{ scale_from }}">
+  <p id="scale-notice" class="notice" hidden>
+    <label><input type="checkbox" name="scale_amounts" value="1" checked disabled>
+      Ingredient amounts will adjust automatically from {{ scale_from }} to <strong id="scale-to"></strong> servings when you save.</label>
+    <span class="small muted">Untick if the amounts below are already right for the new number.</span>
+  </p>
 
   <h2>Ingredients</h2>
   <p class="small muted">Amounts can be 2, 1.5, 1/2 or 1 1/2. Leave the amount blank for “as needed”. Leave the unit blank for a count (2 limes). The aisle decides the shopping trip: produce, meat, dairy and bakery are bought on the recipe's trip, everything else on Trip 1.</p>

@@ -26,6 +26,23 @@ if (ingBody) {
   });
 }
 
+// ----- Recipe form: say amounts will scale when "Serves" changes -----
+const scaleNotice = document.getElementById("scale-notice");
+const scaleFrom = document.querySelector("input[name=scale_from]");
+if (scaleNotice && scaleFrom && scaleFrom.value) {
+  const servings = document.querySelector("input[name=servings]");
+  const box = scaleNotice.querySelector("input[name=scale_amounts]");
+  const update = () => {
+    const to = parseInt(servings.value, 10);
+    const changed = to > 0 && String(to) !== scaleFrom.value;
+    scaleNotice.hidden = !changed;
+    box.disabled = !changed; // disabled boxes aren't sent, so nothing scales by accident
+    if (changed) document.getElementById("scale-to").textContent = to;
+  };
+  servings.addEventListener("input", update);
+  update();
+}
+
 // ----- Photo import: show progress while the AI reads the photos -----
 const importForm = document.getElementById("import-form");
 if (importForm) {
