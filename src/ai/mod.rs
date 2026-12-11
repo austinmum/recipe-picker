@@ -137,11 +137,17 @@ fn host(url: &str) -> &str {
 }
 
 /// Read one recipe from one or more photos (e.g. front and back of a card).
-pub async fn extract_recipe(ai: &AiConfig, root: &Path, images: &[ImageInput], servings: i64) -> Result<Recipe> {
+pub async fn extract_recipe(
+    ai: &AiConfig,
+    root: &Path,
+    images: &[ImageInput],
+    servings: i64,
+    note: &str,
+) -> Result<Recipe> {
     if images.is_empty() {
         bail!("Add at least one photo.");
     }
-    let mut content = vec![json!({ "type": "text", "text": prompt::user_message(servings, images.len()) })];
+    let mut content = vec![json!({ "type": "text", "text": prompt::user_message(servings, images.len(), note) })];
     for img in images {
         let b64 = base64::engine::general_purpose::STANDARD.encode(&img.bytes);
         content.push(json!({ "type": "image_url", "image_url": { "url": format!("data:{};base64,{b64}", img.mime), "detail": "high" } }));
@@ -315,7 +321,7 @@ mod tests {
             mime: "image/jpeg".into(),
             bytes: vec![1, 2, 3],
         };
-        let r = extract_recipe(&ai, dir.path(), &[img], 2).await.unwrap();
+        let r = extract_recipe(&ai, dir.path(), &[img], 2, "").await.unwrap();
         assert_eq!(r.ingredients.len(), 3);
     }
 

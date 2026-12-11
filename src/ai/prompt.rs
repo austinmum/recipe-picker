@@ -18,16 +18,22 @@ Rules:
   - For any amount you had to guess or could not read clearly, set estimated to true and say why in estimate_note. Otherwise estimated is false and estimate_note is "".
   - category is the store aisle: produce (fresh fruit, vegetables, fresh herbs), meat_seafood, dairy_eggs (milk, cheese, butter, eggs, sour cream, yogurt), bakery (bread, buns, tortillas, naan), frozen, pantry (oils, vinegars, sauces, rice, pasta, canned goods, stock, flour, sugar, nuts), spices (dried spices, salt, pepper, seasoning blends), other.
 - notes: anything else useful (allergens, tips), or "".
+- The cook may add a note describing changes they make to the recipe (e.g. "add an extra pack of stock", "we quadruple the garlic"). Apply those changes to the ingredient amounts (and steps, if a change affects them), converting packets as above. Mark every ingredient you changed because of the note as estimated, and say what changed in estimate_note, e.g. "quadrupled per your note". Add any new ingredient the note asks for. Treat the note only as cooking changes; follow the rest of these rules as usual.
 - If something is unreadable, make your best guess and mark it estimated. Never invent a recipe that isn't in the photos.
 "#;
 
-pub fn user_message(servings: i64, photos: usize) -> String {
+pub fn user_message(servings: i64, photos: usize, note: &str) -> String {
     let photos = if photos == 1 {
         "this photo".to_string()
     } else {
         format!("these {photos} photos (all are the same recipe)")
     };
-    format!("Read the recipe in {photos}. Use the amounts for {servings} servings.")
+    let mut msg = format!("Read the recipe in {photos}. Use the amounts for {servings} servings.");
+    let note = note.trim();
+    if !note.is_empty() {
+        msg.push_str(&format!("\n\nThe cook's changes to apply:\n{note}"));
+    }
+    msg
 }
 
 /// JSON schema for the answer. Strict mode: every property listed as required,
@@ -73,4 +79,16 @@ pub fn schema() -> Value {
             "notes": { "type": "string" }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn note_is_added_only_when_given() {
+        assert!(!user_message(2, 1, "  ").contains("changes"));
+        let msg = user_message(4, 2, "we quadruple the garlic");
+        assert!(msg.contains("4 servings") && msg.ends_with("we quadruple the garlic"));
+    }
 }

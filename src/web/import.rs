@@ -27,6 +27,8 @@ struct ImportPage {
     provider: &'static str,
     ready: bool,
     servings: i64,
+    /// The cook's own changes, e.g. "we quadrupled the garlic".
+    note: String,
     error: Option<String>,
     /// Photos already saved when reading failed (so you can type it in instead).
     kept: Vec<String>,
@@ -39,6 +41,7 @@ impl ImportPage {
             provider: config.ai.provider.label(),
             ready: config.ai.provider != crate::config::ProviderKind::None,
             servings: config.default_servings,
+            note: String::new(),
             error: None,
             kept: Vec::new(),
         }
@@ -60,6 +63,7 @@ async fn import_page(State(state): State<AppState>) -> WebResult<Html<String>> {
 async fn upload(State(state): State<AppState>, mut multipart: Multipart) -> WebResult<Html<String>> {
     let config = state.fresh_config()?;
     let mut servings = config.default_servings;
+    let mut note = String::new();
     let mut stored = Vec::new();
     let mut problem = None;
 
@@ -77,6 +81,7 @@ async fn upload(State(state): State<AppState>, mut multipart: Multipart) -> WebR
                     .and_then(|t| t.trim().parse().ok())
                     .unwrap_or(servings)
             }
+            Some("note") => note = field.text().await.unwrap_or_default().trim().to_string(),
             Some("photos") => {
                 let file_name = field.file_name().unwrap_or("photo").to_string();
                 let content_type = field.content_type().unwrap_or("").to_string();
@@ -98,6 +103,7 @@ async fn upload(State(state): State<AppState>, mut multipart: Multipart) -> WebR
 
     let mut p = ImportPage::new(&config);
     p.servings = servings;
+    p.note = note.clone();
     p.kept = stored.iter().map(|s| s.name.clone()).collect();
     if let Some(problem) = problem {
         p.error = Some(problem);
@@ -115,9 +121,17 @@ async fn upload(State(state): State<AppState>, mut multipart: Multipart) -> WebR
             bytes: s.bytes.clone(),
         })
         .collect();
-    match ai::extract_recipe(&config.ai, state.root(), &inputs, servings).await {
+    match ai::extract_recipe(&config.ai, state.root(), &inputs, servings, &note).await {
         Ok(mut recipe) => {
             recipe.images = p.kept;
+            if !note.is_empty() {
+                let ours = format!("Our changes: {note}");
+                recipe.notes = if recipe.notes.is_empty() {
+                    ours
+                } else {
+                    format!("{ours}\n\n{}", recipe.notes)
+                };
+            }
             let intro = "Here's what the AI read. Check it against the photos at the bottom, fix anything that looks off, then save.";
             page(FormPage::new("import", "Check the recipe", intro, recipe))
         }

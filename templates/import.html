@@ -30,6 +30,11 @@
         <option value="4" {% if servings == 4 %}selected{% endif %}>4 people</option>
       </select>
     </label>
+    <label style="text-align:left;margin:1rem auto;max-width:32rem">
+      Your changes (optional)
+      <textarea name="note" rows="2" maxlength="1000" placeholder="e.g. add an extra pack of stock, we quadruple the garlic">{{ note }}</textarea>
+      <span class="small muted">The AI applies these to the amounts and marks what it changed so you can check it.</span>
+    </label>
     <p><button type="submit" {% if !ready %}disabled{% endif %}>Read recipe</button></p>
     <p id="working" class="muted" hidden><span class="spinner"></span> Reading the photos… you'll see the recipe to check in a moment.</p>
   </div>
