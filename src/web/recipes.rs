@@ -105,15 +105,45 @@ struct ShowPage {
 struct CookPage {
     recipe: Recipe,
     lines: Vec<IngredientLine>,
+    /// How many you're cooking for this time (the saved recipe is unchanged).
+    serves: i64,
 }
 
-async fn cook(State(state): State<AppState>, Path(id): Path<i64>) -> WebResult<Html<String>> {
+#[derive(Deserialize)]
+struct CookQuery {
+    /// Text so a bad value falls back to the recipe's servings instead of an error.
+    serves: Option<String>,
+}
+
+async fn cook(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(q): Query<CookQuery>,
+) -> WebResult<Html<String>> {
     let recipe = state
         .db()
         .get_recipe(id)?
         .ok_or_else(|| AppError::not_found("Recipe"))?;
-    let lines = recipe.ingredients.iter().map(IngredientLine::from).collect();
-    page(CookPage { recipe, lines })
+    let serves = q
+        .serves
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .unwrap_or(recipe.servings)
+        .clamp(1, 50);
+    let lines = scaled(&recipe, serves).iter().map(IngredientLine::from).collect();
+    page(CookPage { recipe, lines, serves })
+}
+
+/// The recipe's ingredients with amounts for `serves` people.
+pub fn scaled(recipe: &Recipe, serves: i64) -> Vec<Ingredient> {
+    let factor = serves as f64 / recipe.servings.max(1) as f64;
+    recipe
+        .ingredients
+        .iter()
+        .map(|i| Ingredient {
+            quantity: i.quantity.map(|q| q * factor),
+            ..i.clone()
+        })
+        .collect()
 }
 
 async fn show(State(state): State<AppState>, Path(id): Path<i64>) -> WebResult<Html<String>> {
@@ -487,6 +517,22 @@ mod tests {
             Some(1.5),
             "unticked: amounts kept"
         );
+    }
+
+    #[test]
+    fn cooking_for_more_scales_a_copy() {
+        let mut r = Recipe::empty(2);
+        r.ingredients.push(Ingredient {
+            original: "2 cloves garlic".into(),
+            name: "garlic".into(),
+            quantity: Some(2.0),
+            unit: "clove".into(),
+            category: Category::Produce,
+            estimated: false,
+            note: String::new(),
+        });
+        assert_eq!(scaled(&r, 3)[0].quantity, Some(3.0));
+        assert_eq!(r.ingredients[0].quantity, Some(2.0), "saved recipe untouched");
     }
 
     #[test]

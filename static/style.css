@@ -200,6 +200,8 @@ body.cook-mode { --cook-size: 1.25rem; font-size: var(--cook-size); }
 .cook-bar > a { text-decoration: none; font-weight: 600; }
 .cook-title { flex: 1; min-width: 200px; }
 .cook-title h1 { font-size: 1.4rem; margin: 0; }
+.cook-serves { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .3rem; }
+.cook-serves .button { padding: .15rem .7rem; font-size: 1.1rem; line-height: 1.4; text-decoration: none; }
 .cook-tools { display: flex; gap: .5rem; align-items: center; }
 .cook-tools .awake { flex-direction: row; align-items: center; gap: .35rem; font-weight: 500; font-size: .9rem; }
 .cook-tools .awake input { width: auto; }

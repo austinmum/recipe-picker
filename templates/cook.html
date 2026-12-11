@@ -11,7 +11,13 @@
     <a href="/recipes/{{ recipe.id }}">← Done</a>
     <div class="cook-title">
       <h1>{{ recipe.title }}</h1>
-      <span class="muted">Serves {{ recipe.servings }}{% if let Some(m) = recipe.total_minutes %} · {{ m }} min{% endif %}</span>
+      <span class="cook-serves">
+        {% if serves > 1 %}<a class="button secondary" href="?serves={{ serves - 1 }}" title="Cook for fewer">−</a>{% endif %}
+        <span>Cooking for <strong>{{ serves }}</strong></span>
+        {% if serves < 50 %}<a class="button secondary" href="?serves={{ serves + 1 }}" title="Cook for more">+</a>{% endif %}
+        {% if serves != recipe.servings %}<span class="small muted">amounts adjusted from {{ recipe.servings }} · <a href="/recipes/{{ recipe.id }}/cook">reset</a></span>{% endif %}
+        {% if let Some(m) = recipe.total_minutes %}<span class="muted">· {{ m }} min</span>{% endif %}
+      </span>
     </div>
     <div class="cook-tools">
       <button type="button" id="text-smaller" class="secondary" title="Smaller text">A−</button>
@@ -24,6 +30,7 @@
     <section class="cook-ingredients">
       <h2>Ingredients</h2>
       <p class="small muted">Tap to tick off as you get them out.</p>
+      {% if serves != recipe.servings %}<p class="small notice">Amounts are for {{ serves }}. Any amounts written in the steps are still for {{ recipe.servings }}.</p>{% endif %}
       <ul>
         {% for l in lines %}
         <li class="tick">
